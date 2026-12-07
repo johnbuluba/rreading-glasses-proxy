@@ -3,6 +3,12 @@ name: release
 on:
   push:
     branches: [main]
+  # Re-publish an existing release (e.g. after a failed publish job).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to publish, e.g. v0.1.2 (also moves latest)
+        required: true
 
 permissions:
   contents: write
@@ -14,6 +20,7 @@ env:
 
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       created: ${{ steps.rp.outputs.release_created }}
@@ -28,17 +35,27 @@ jobs:
 
   publish:
     needs: release-please
-    if: needs.release-please.outputs.created == 'true'
+    if: >-
+      !cancelled() &&
+      (needs.release-please.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
     permissions:
       contents: read
       packages: write
       id-token: write
       attestations: write
     steps:
+      - name: Resolve version
+        id: v
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "invalid tag: $TAG"; exit 1; }
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
+          ref: ${{ env.TAG }}
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -50,9 +67,9 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=semver,pattern={{version}},value=${{ needs.release-please.outputs.tag }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ needs.release-please.outputs.tag }}
-            type=semver,pattern={{major}},value=${{ needs.release-please.outputs.tag }},enable=${{ !startsWith(needs.release-please.outputs.version, '0.') }}
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=semver,pattern={{major}},value=${{ env.TAG }},enable=${{ !startsWith(steps.v.outputs.version, '0.') }}
             type=raw,value=latest
       - id: build
         uses: docker/build-push-action@v7
@@ -65,13 +82,13 @@ jobs:
           provenance: mode=max
           sbom: true
           build-args: |
-            VERSION=${{ needs.release-please.outputs.version }}
+            VERSION=${{ steps.v.outputs.version }}
             COMMIT=${{ github.sha }}
-            DATE=${{ github.event.head_commit.timestamp }}
+            DATE=${{ steps.v.outputs.date }}
 
       # Keyless signing: the signature is bound to this workflow's GitHub
       # identity through Sigstore (Fulcio certificate, Rekor log entry).
-      - uses: sigstore/cosign-installer@v4
+      - uses: sigstore/cosign-installer@v4.1.4
       - name: Sign image
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -89,7 +106,7 @@ jobs:
           version: v4.3.3
       - name: Package, push and sign chart
         env:
-          VERSION: ${{ needs.release-please.outputs.version }}
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
           set -euo pipefail
           echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
