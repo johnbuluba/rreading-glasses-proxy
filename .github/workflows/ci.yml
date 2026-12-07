@@ -49,7 +49,7 @@ jobs:
       - uses: azure/setup-helm@v5
         with:
           # renovate: datasource=github-releases depName=helm/helm
-          version: v4.1.4
+          version: v4.3.3
       - name: Install kubeconform
         run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
       - name: Build binary for config checks
