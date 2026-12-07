@@ -1,0 +1,50 @@
+# Example configuration for rreading-glasses-proxy. Every value shown is the
+# built-in default except local.urls, which you must set.
+#
+# Any key can be overridden with an RRGP_ environment variable: upper-case the
+# key, use "__" between levels and commas between list items, e.g.
+#   RRGP_LOCAL__URLS=http://rreading-glasses:8788
+#   RRGP_CACHE__TYPE=sqlite
+#   RRGP_CACHE__REDIS__PASSWORD=...
+
+listen: ":8788"          # proxy (point Bookshelf/Readarr here)
+adminListen: ":9090"     # /healthz, /readyz, /metrics
+requestDeadline: 60s     # hard limit for one client request, all attempts included
+fallbackOn: [429, 500, 502, 503, 504]  # local statuses that trigger fallback
+
+local:
+  # Your own rreading-glasses instance(s), tried in order.
+  urls:
+    - http://rreading-glasses:8788
+  timeout: 25s           # time to response headers per attempt
+  cooldown:
+    failures: 3          # consecutive failures before skipping an instance (0 = never skip)
+    duration: 60s
+
+public:
+  enabled: true
+  url: https://hardcover.bookinfo.pro
+  timeout: 30s
+  maxConcurrent: 4       # be gentle with the community instance
+  userAgent: ""          # empty = rreading-glasses-proxy/<version> (+project URL)
+
+cache:
+  type: none             # none | memory | sqlite | redis (caches public answers only)
+  maxTTL: 6h             # upper bound for s-maxage from the public instance
+  maxEntryBytes: 8MiB    # larger responses are served but not cached
+  memory:
+    maxBytes: 128MiB
+  sqlite:
+    path: /data/cache.db
+    cleanupInterval: 10m
+  redis:
+    addr: redis:6379
+    db: 0
+    username: ""
+    password: ""         # prefer RRGP_CACHE__REDIS__PASSWORD
+    tls: false
+    keyPrefix: "rrgp:"
+
+log:
+  level: info            # debug | info | warn | error
+  format: json           # json | text

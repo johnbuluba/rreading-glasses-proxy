@@ -1,0 +1,6 @@
+/dist/
+/bin/
+*.db
+*.db-*
+*.tgz
+coverage.out
