@@ -3,6 +3,7 @@ package cache
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -218,5 +219,13 @@ func TestCodec(t *testing.T) {
 		if _, err := Decode(bad); err == nil {
 			t.Errorf("decoded garbage %v", bad)
 		}
+	}
+}
+
+func TestEncodeRejectsOversizedEntry(t *testing.T) {
+	e := entry("")
+	e.Body = make([]byte, MaxEncodedSize)
+	if _, err := Encode(e); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("got %v, want ErrTooLarge", err)
 	}
 }
