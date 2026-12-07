@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
+	"github.com/dgraph-io/ristretto/v2"
 	lib_store "github.com/eko/gocache/lib/v4/store"
 	ristretto_store "github.com/eko/gocache/store/ristretto/v4"
-	"github.com/dgraph-io/ristretto/v2"
 )
 
 // Memory is an in-process cache bounded by total entry size.

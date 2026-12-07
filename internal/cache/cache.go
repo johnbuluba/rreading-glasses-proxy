@@ -128,7 +128,7 @@ func Decode(b []byte) (*Entry, error) {
 	}
 	var m meta
 	if err := json.Unmarshal(b[5:5+n], &m); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
+		return nil, fmt.Errorf("%w: %w", ErrCorrupt, err)
 	}
 	body := make([]byte, len(b)-5-n)
 	copy(body, b[5+n:])

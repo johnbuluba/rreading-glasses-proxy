@@ -81,7 +81,6 @@ func publicJSON(body string, maxAge int) http.HandlerFunc {
 	}
 }
 
-
 type setup struct {
 	cfg   *config.Config
 	store cache.Store
