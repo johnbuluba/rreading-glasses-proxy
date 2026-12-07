@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/johnbuluba/rreading-glasses-proxy/compare/v0.1.0...v0.1.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** update module go.yaml.in/yaml/v3 to v3.0.6 ([#3](https://github.com/johnbuluba/rreading-glasses-proxy/issues/3)) ([8eb9037](https://github.com/johnbuluba/rreading-glasses-proxy/commit/8eb90370279669054ac7410bec054fcea9250a5e))
+* **image:** run as numeric user 65532 so runAsNonRoot works without runAsUser ([020b70c](https://github.com/johnbuluba/rreading-glasses-proxy/commit/020b70cb955171470d912be4d23e78ec08886844))
+
 ## 0.1.0 (2026-12-07)
 
 
