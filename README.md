@@ -188,7 +188,7 @@ Commits and PR titles follow [Conventional Commits](https://www.conventionalcomm
 [release-please](https://github.com/googleapis/release-please) turns them into versioned
 releases, which publish the image and the Helm chart to GHCR.
 
-The design is described in [docs/superpowers/specs](docs/superpowers/specs/).
+How it works and why: [docs/design.md](docs/design.md).
 
 ## License
 
