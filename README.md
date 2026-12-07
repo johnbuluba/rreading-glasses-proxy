@@ -176,6 +176,27 @@ Metrics on `adminListen` at `/metrics`:
 `/healthz` reports the process is alive. `/readyz` checks the cache backend only: a dead
 rreading-glasses instance does not take the proxy out of service.
 
+## Verifying releases
+
+Release images and charts are signed with [cosign](https://github.com/sigstore/cosign)
+keyless signing from the release workflow, and images carry a GitHub build-provenance
+attestation:
+
+```sh
+cosign verify ghcr.io/johnbuluba/rreading-glasses-proxy:<version> \
+  --certificate-identity https://github.com/johnbuluba/rreading-glasses-proxy/.github/workflows/release.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+cosign verify ghcr.io/johnbuluba/charts/rreading-glasses-proxy:<version> \
+  --certificate-identity https://github.com/johnbuluba/rreading-glasses-proxy/.github/workflows/release.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+gh attestation verify oci://ghcr.io/johnbuluba/rreading-glasses-proxy:<version> \
+  --repo johnbuluba/rreading-glasses-proxy
+```
+
+Releases from 0.1.2 on are signed.
+
 ## Development
 
 Common tasks are in the [Taskfile](Taskfile.yml) (`task --list`): `task test`, `task test:all`

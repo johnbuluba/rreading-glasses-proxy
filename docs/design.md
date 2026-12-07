@@ -230,8 +230,9 @@ charts/rreading-glasses-proxy/
   `sha-<short>` from `main`.
 - **Releases:** Conventional Commits (PR titles are checked) feed release-please, which
   keeps one version for the app and the chart. A release publishes:
-  - the image tagged `X.Y.Z`, `X.Y` and `latest` (plus `X` from 1.0), with provenance and an SBOM;
-  - the chart at `oci://ghcr.io/johnbuluba/charts`;
+  - the image tagged `X.Y.Z`, `X.Y` and `latest` (plus `X` from 1.0), with provenance and an
+    SBOM, signed with cosign (keyless) and attested with GitHub build provenance;
+  - the chart at `oci://ghcr.io/johnbuluba/charts`, signed with cosign;
   - the Artifact Hub repository metadata.
 - **Dependencies:** Renovate keeps Go modules, actions and base images up to date.
 

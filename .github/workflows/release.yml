@@ -69,16 +69,35 @@ jobs:
             COMMIT=${{ github.sha }}
             DATE=${{ github.event.head_commit.timestamp }}
 
+      # Keyless signing: the signature is bound to this workflow's GitHub
+      # identity through Sigstore (Fulcio certificate, Rekor log entry).
+      - uses: sigstore/cosign-installer@v4
+      - name: Sign image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      - name: Attest image build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
       - uses: azure/setup-helm@v5
         with:
           # renovate: datasource=github-releases depName=helm/helm
           version: v4.3.3
-      - name: Package and push chart
+      - name: Package, push and sign chart
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
         run: |
           set -euo pipefail
           echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
           helm package charts/rreading-glasses-proxy -d /tmp/chart
-          helm push /tmp/chart/rreading-glasses-proxy-${{ needs.release-please.outputs.version }}.tgz "$CHART_REPO"
+          helm push "/tmp/chart/rreading-glasses-proxy-${VERSION}.tgz" "$CHART_REPO" 2>&1 | tee /tmp/chart/push.log
+          digest=$(grep -oE 'sha256:[0-9a-f]{64}' /tmp/chart/push.log | head -1)
+          test -n "$digest"
+          cosign sign --yes "${CHART_REPO#oci://}/rreading-glasses-proxy@${digest}"
       - uses: oras-project/setup-oras@v2
       - name: Push Artifact Hub metadata
         run: |
