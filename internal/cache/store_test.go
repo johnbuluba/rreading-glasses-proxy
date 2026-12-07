@@ -220,3 +220,19 @@ func TestCodec(t *testing.T) {
 		}
 	}
 }
+
+func TestEncodedSizeLimit(t *testing.T) {
+	for _, c := range []struct {
+		meta, body int
+		ok         bool
+	}{
+		{100, 8 << 20, true},
+		{100, MaxEncodedSize - 105, true},
+		{100, MaxEncodedSize - 104, false},
+		{MaxEncodedSize + 1, 0, false},
+	} {
+		if got := encodedSizeOK(c.meta, c.body); got != c.ok {
+			t.Errorf("encodedSizeOK(%d, %d) = %v, want %v", c.meta, c.body, got, c.ok)
+		}
+	}
+}
