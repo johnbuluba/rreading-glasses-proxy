@@ -24,5 +24,6 @@ FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/rreading-glasses-proxy /usr/local/bin/rreading-glasses-proxy
 COPY --from=build --chown=65532:65532 /out/data /data
 EXPOSE 8788 9090
-USER nonroot:nonroot
+# Numeric so Kubernetes runAsNonRoot can verify it without runAsUser.
+USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/rreading-glasses-proxy"]
