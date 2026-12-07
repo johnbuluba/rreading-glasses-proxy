@@ -1,0 +1,158 @@
+# Common development tasks. Install Task from https://taskfile.dev and run
+# `task --list` to see them.
+version: "3"
+
+vars:
+  BINARY: bin/rreading-glasses-proxy
+  IMAGE: '{{.IMAGE | default "rreading-glasses-proxy:dev"}}'
+  PLATFORMS: linux/amd64,linux/arm64,linux/arm/v7
+  CHART: charts/rreading-glasses-proxy
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  COMMIT:
+    sh: git rev-parse --short HEAD 2>/dev/null || echo none
+  DATE:
+    sh: date -u +%Y-%m-%dT%H:%M:%SZ
+  PKG: github.com/johnbuluba/rreading-glasses-proxy/internal/version
+  LDFLAGS: -s -w -X {{.PKG}}.Version={{.VERSION}} -X {{.PKG}}.Commit={{.COMMIT}} -X {{.PKG}}.Date={{.DATE}}
+  REDIS_CONTAINER: rrgp-test-redis
+  REDIS_PORT: "16379"
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  build:
+    desc: Build the binary into bin/
+    sources: ["go.mod", "go.sum", "cmd/**/*.go", "internal/**/*.go"]
+    generates: ["{{.BINARY}}"]
+    cmds:
+      - CGO_ENABLED=0 go build -trimpath -ldflags "{{.LDFLAGS}}" -o {{.BINARY}} ./cmd/rreading-glasses-proxy
+
+  run:
+    desc: "Run locally against a local instance, e.g. task run LOCAL=http://localhost:8788 -- --check-config"
+    deps: [build]
+    vars:
+      LOCAL: '{{.LOCAL | default "http://localhost:8788"}}'
+    env:
+      RRGP_LOCAL__URLS: "{{.LOCAL}}"
+      RRGP_LOG__FORMAT: text
+    cmds:
+      - ./{{.BINARY}} {{.CLI_ARGS}}
+
+  test:
+    desc: Run unit tests with the race detector (Redis store tests are skipped)
+    cmds:
+      - go test -race ./...
+
+  test:all:
+    desc: Run all tests, including the Redis store tests against a throwaway Redis container
+    cmds:
+      - task: redis:up
+      - defer: { task: redis:down }
+      - RRGP_TEST_REDIS_ADDR=127.0.0.1:{{.REDIS_PORT}} go test -race -count=1 ./...
+
+  cover:
+    desc: Run tests with coverage and print a summary
+    cmds:
+      - go test -coverprofile=coverage.out ./...
+      - go tool cover -func=coverage.out | tail -1
+
+  redis:up:
+    internal: true
+    cmds:
+      - docker run -d --rm --name {{.REDIS_CONTAINER}} -p 127.0.0.1:{{.REDIS_PORT}}:6379 redis:7-alpine
+      - until docker exec {{.REDIS_CONTAINER}} redis-cli ping >/dev/null 2>&1; do sleep 0.2; done
+    status:
+      - docker inspect {{.REDIS_CONTAINER}} >/dev/null 2>&1
+
+  redis:down:
+    internal: true
+    cmds:
+      - docker stop {{.REDIS_CONTAINER}} >/dev/null 2>&1 || true
+
+  lint:
+    desc: Run go vet and golangci-lint
+    cmds:
+      - go vet ./...
+      - golangci-lint run ./...
+
+  fmt:
+    desc: Format the code
+    cmds:
+      - golangci-lint fmt ./...
+
+  tidy:
+    desc: Tidy go.mod and go.sum
+    cmds:
+      - go mod tidy
+
+  docker:build:
+    desc: "Build the image for the local platform and load it (IMAGE=name:tag)"
+    cmds:
+      - >-
+        docker buildx build --load -t {{.IMAGE}}
+        --build-arg VERSION={{.VERSION}} --build-arg COMMIT={{.COMMIT}} --build-arg DATE={{.DATE}} .
+
+  docker:buildx:
+    desc: Build the image for all release platforms (not pushed)
+    cmds:
+      - >-
+        docker buildx build --platform {{.PLATFORMS}}
+        --build-arg VERSION={{.VERSION}} --build-arg COMMIT={{.COMMIT}} --build-arg DATE={{.DATE}} .
+
+  chart:lint:
+    desc: Lint and render the chart for every ci/*-values.yaml, validate manifests and the rendered config
+    deps: [build]
+    silent: true
+    cmds:
+      - |
+        set -euo pipefail
+        tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+        for f in {{.CHART}}/ci/*-values.yaml; do
+          echo "== $f"
+          helm lint {{.CHART}} -f "$f" --strict --quiet
+          helm template t {{.CHART}} -f "$f" > "$tmp/render.yaml"
+          kubeconform -strict -summary -ignore-missing-schemas "$tmp/render.yaml"
+          yq 'select(.kind == "ConfigMap") | .data["config.yaml"]' "$tmp/render.yaml" > "$tmp/config.yaml"
+          ./{{.BINARY}} --check-config --config "$tmp/config.yaml"
+        done
+        if helm template t {{.CHART}} >/dev/null 2>&1; then echo "rendered without local.urls"; exit 1; fi
+        if helm template t {{.CHART}} -f {{.CHART}}/ci/sqlite-values.yaml --set replicaCount=2 >/dev/null 2>&1; then
+          echo "rendered sqlite with 2 replicas"; exit 1
+        fi
+
+  chart:template:
+    desc: "Render the chart with example values (VALUES=default|memory|sqlite|redis)"
+    vars:
+      VALUES: '{{.VALUES | default "default"}}'
+    cmds:
+      - helm template rreading-glasses-proxy {{.CHART}} -f {{.CHART}}/ci/{{.VALUES}}-values.yaml
+
+  actionlint:
+    desc: Lint the GitHub workflows
+    cmds:
+      - actionlint
+
+  ci:
+    desc: Run everything CI runs (lint, all tests, chart checks, workflow lint)
+    cmds:
+      - task: lint
+      - task: test:all
+      - task: chart:lint
+      - task: actionlint
+
+  assets:
+    desc: Render docs/assets/*.svg to PNG (needs Inkscape)
+    sources: ["docs/assets/*.svg"]
+    generates: ["docs/assets/logo.png", "docs/assets/banner.png"]
+    cmds:
+      - inkscape docs/assets/logo.svg --export-type=png --export-width=512 --export-filename=docs/assets/logo.png
+      - inkscape docs/assets/banner.svg --export-type=png --export-width=1280 --export-filename=docs/assets/banner.png
+
+  clean:
+    desc: Remove build output
+    cmds:
+      - rm -rf bin dist coverage.out

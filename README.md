@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/banner.png" alt="rreading-glasses-proxy" width="640"></p>
+
 # rreading-glasses-proxy
 
 A small reverse proxy for [rreading-glasses](https://github.com/blampe/rreading-glasses)
@@ -175,6 +177,10 @@ Metrics on `adminListen` at `/metrics`:
 rreading-glasses instance does not take the proxy out of service.
 
 ## Development
+
+Common tasks are in the [Taskfile](Taskfile.yml) (`task --list`): `task test`, `task test:all`
+(adds the Redis tests in a throwaway container), `task lint`, `task chart:lint`,
+`task docker:build`, and `task ci` for everything CI runs. The equivalent raw commands:
 
 ```sh
 go test -race ./...                              # unit tests
