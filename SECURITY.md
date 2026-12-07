@@ -15,6 +15,11 @@ Include what you found, how to reproduce it, and the version or commit you teste
 You should get a first answer within a week. Fixes are released as a new patch version and
 credited in the advisory unless you prefer otherwise.
 
+## Verifying artifacts
+
+Release images and Helm charts are signed with cosign keyless signing; see
+[Verifying releases](README.md#verifying-releases).
+
 ## Scope
 
 In scope: this proxy, its container image and its Helm chart. Problems in
