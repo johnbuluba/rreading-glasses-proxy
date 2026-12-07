@@ -2,6 +2,8 @@ module github.com/johnbuluba/rreading-glasses-proxy
 
 go 1.26.2
 
+toolchain go1.26.11
+
 require (
 	github.com/dgraph-io/ristretto/v2 v2.4.2
 	github.com/eko/gocache/lib/v4 v4.4.0

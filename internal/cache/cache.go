@@ -101,11 +101,27 @@ type meta struct {
 	StoredAt time.Time   `json:"t"`
 }
 
+// MaxEncodedSize bounds an encoded entry. The proxy caches far smaller
+// answers (cache.maxEntryBytes); this guards the format's 32-bit length field
+// and the allocation below against misuse of the package.
+const MaxEncodedSize = 1 << 30
+
+// ErrTooLarge is returned by Encode for entries above MaxEncodedSize.
+var ErrTooLarge = errors.New("cache entry too large")
+
+// encodedSizeOK reports whether metadata and body of these lengths fit.
+func encodedSizeOK(metaLen, bodyLen int) bool {
+	return metaLen <= MaxEncodedSize && bodyLen <= MaxEncodedSize-5-metaLen
+}
+
 // Encode serialises an entry.
 func Encode(e *Entry) ([]byte, error) {
 	m, err := json.Marshal(meta{Status: e.Status, Header: e.Header, StoredAt: e.StoredAt})
 	if err != nil {
 		return nil, err
+	}
+	if !encodedSizeOK(len(m), len(e.Body)) {
+		return nil, ErrTooLarge
 	}
 	out := make([]byte, 0, 5+len(m)+len(e.Body))
 	out = append(out, formatV1)
