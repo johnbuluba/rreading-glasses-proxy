@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/johnbuluba/rreading-glasses-proxy/compare/v0.1.1...v0.1.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **cache:** reject entries too large for the encoding format ([#12](https://github.com/johnbuluba/rreading-glasses-proxy/issues/12)) ([c4d0152](https://github.com/johnbuluba/rreading-glasses-proxy/commit/c4d01524c2a526a3158b6504e6691f4d07cce0b5))
+
 ## [0.1.1](https://github.com/johnbuluba/rreading-glasses-proxy/compare/v0.1.0...v0.1.1) (2026-12-07)
 
 
