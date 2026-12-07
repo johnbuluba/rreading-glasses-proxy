@@ -2,6 +2,23 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":semanticCommits"],
   "postUpdateOptions": ["gomodTidy"],
+  "customManagers": [
+    {
+      "description": "Tool versions in workflows marked with a '# renovate:' comment",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+version: (?<currentValue>\\S+)"
+      ]
+    },
+    {
+      "description": "go install pins in workflows",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["go install (?<depName>[^@\\s]+?)(?:/cmd/[^@\\s]+)?@(?<currentValue>v\\S+)"],
+      "datasourceTemplate": "go"
+    }
+  ],
   "packageRules": [
     {
       "matchManagers": ["gomod"],

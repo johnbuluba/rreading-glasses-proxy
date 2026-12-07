@@ -32,6 +32,7 @@ jobs:
       - run: go vet ./...
       - uses: golangci/golangci-lint-action@v9
         with:
+          # renovate: datasource=github-releases depName=golangci/golangci-lint
           version: v2.15.0
       - name: Test
         run: go test -race -coverprofile=coverage.out ./...
@@ -47,6 +48,7 @@ jobs:
           go-version-file: go.mod
       - uses: azure/setup-helm@v5
         with:
+          # renovate: datasource=github-releases depName=helm/helm
           version: v4.1.4
       - name: Install kubeconform
         run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
