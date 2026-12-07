@@ -109,13 +109,18 @@ const MaxEncodedSize = 1 << 30
 // ErrTooLarge is returned by Encode for entries above MaxEncodedSize.
 var ErrTooLarge = errors.New("cache entry too large")
 
+// encodedSizeOK reports whether metadata and body of these lengths fit.
+func encodedSizeOK(metaLen, bodyLen int) bool {
+	return metaLen <= MaxEncodedSize && bodyLen <= MaxEncodedSize-5-metaLen
+}
+
 // Encode serialises an entry.
 func Encode(e *Entry) ([]byte, error) {
 	m, err := json.Marshal(meta{Status: e.Status, Header: e.Header, StoredAt: e.StoredAt})
 	if err != nil {
 		return nil, err
 	}
-	if len(m) > MaxEncodedSize || len(e.Body) > MaxEncodedSize-5-len(m) {
+	if !encodedSizeOK(len(m), len(e.Body)) {
 		return nil, ErrTooLarge
 	}
 	out := make([]byte, 0, 5+len(m)+len(e.Body))

@@ -3,7 +3,6 @@ package cache
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -222,10 +221,18 @@ func TestCodec(t *testing.T) {
 	}
 }
 
-func TestEncodeRejectsOversizedEntry(t *testing.T) {
-	e := entry("")
-	e.Body = make([]byte, MaxEncodedSize)
-	if _, err := Encode(e); !errors.Is(err, ErrTooLarge) {
-		t.Fatalf("got %v, want ErrTooLarge", err)
+func TestEncodedSizeLimit(t *testing.T) {
+	for _, c := range []struct {
+		meta, body int
+		ok         bool
+	}{
+		{100, 8 << 20, true},
+		{100, MaxEncodedSize - 105, true},
+		{100, MaxEncodedSize - 104, false},
+		{MaxEncodedSize + 1, 0, false},
+	} {
+		if got := encodedSizeOK(c.meta, c.body); got != c.ok {
+			t.Errorf("encodedSizeOK(%d, %d) = %v, want %v", c.meta, c.body, got, c.ok)
+		}
 	}
 }
