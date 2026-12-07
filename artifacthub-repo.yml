@@ -1,6 +1,5 @@
 # Artifact Hub repository metadata, pushed next to the OCI chart as the
-# "artifacthub.io" tag. After registering the repository on artifacthub.io,
-# add its ID here to get the "verified publisher" badge:
-# repositoryID: <uuid from artifacthub.io>
+# "artifacthub.io" tag by the release workflow.
+repositoryID: 0e492be3-8e49-40c4-842e-13982099a933
 owners:
   - name: johnbuluba
