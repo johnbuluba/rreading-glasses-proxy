@@ -6,6 +6,7 @@ version: 0.1.0 # x-release-please-version
 appVersion: "0.1.0" # x-release-please-version
 kubeVersion: ">=1.25.0-0"
 home: https://github.com/johnbuluba/rreading-glasses-proxy
+icon: https://raw.githubusercontent.com/johnbuluba/rreading-glasses-proxy/main/docs/assets/logo.png
 sources:
   - https://github.com/johnbuluba/rreading-glasses-proxy
 keywords:
