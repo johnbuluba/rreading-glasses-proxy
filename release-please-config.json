@@ -7,9 +7,13 @@
   "packages": {
     ".": {
       "package-name": "rreading-glasses-proxy",
+      "initial-version": "0.1.0",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        "charts/rreading-glasses-proxy/Chart.yaml"
+        {
+          "type": "generic",
+          "path": "charts/rreading-glasses-proxy/Chart.yaml"
+        }
       ]
     }
   }
