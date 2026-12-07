@@ -1,0 +1,7 @@
+config:
+  local:
+    urls: [http://rreading-glasses:8788]
+  cache:
+    type: sqlite
+persistence:
+  enabled: true

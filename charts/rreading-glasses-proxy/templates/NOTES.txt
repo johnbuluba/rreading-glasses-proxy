@@ -1,0 +1,21 @@
+rreading-glasses-proxy is running.
+
+Point Bookshelf/Readarr's metadata source at:
+  http://{{ include "rrgp.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}
+
+Local instance(s), tried in order: {{ join ", " .Values.config.local.urls }}
+Public fallback: {{ if .Values.config.public.enabled }}{{ .Values.config.public.url }}{{ else }}disabled{{ end }}
+Cache: {{ include "rrgp.cacheType" . }}
+{{- if and (eq (include "rrgp.cacheType" .) "memory") (gt (int .Values.replicaCount) 1) }}
+
+WARNING: with the memory cache each of the {{ .Values.replicaCount }} replicas keeps its own cache.
+Use the redis cache to share it.
+{{- end }}
+{{- if and (eq (include "rrgp.cacheType" .) "sqlite") (not .Values.persistence.enabled) }}
+
+NOTE: the sqlite cache lives in an emptyDir and is lost when the pod is replaced.
+Set persistence.enabled=true to keep it.
+{{- end }}
+
+Responses carry an X-Metadata-Source header (local, cache, public or none).
+Metrics: http://{{ include "rrgp.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.metricsPort }}/metrics

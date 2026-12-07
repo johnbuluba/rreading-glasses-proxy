@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["config"],
+  "properties": {
+    "replicaCount": { "type": "integer", "minimum": 0 },
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string" },
+        "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "config": {
+      "type": "object",
+      "required": ["local"],
+      "properties": {
+        "requestDeadline": { "type": "string" },
+        "fallbackOn": { "type": "array", "items": { "type": "integer", "minimum": 100, "maximum": 599 } },
+        "local": {
+          "type": "object",
+          "required": ["urls"],
+          "properties": {
+            "urls": { "type": "array", "items": { "type": "string", "pattern": "^https?://" } },
+            "timeout": { "type": "string" },
+            "cooldown": {
+              "type": "object",
+              "properties": {
+                "failures": { "type": "integer", "minimum": 0 },
+                "duration": { "type": "string" }
+              }
+            }
+          }
+        },
+        "public": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "url": { "type": "string", "pattern": "^https?://" },
+            "timeout": { "type": "string" },
+            "maxConcurrent": { "type": "integer", "minimum": 1 },
+            "userAgent": { "type": "string" }
+          }
+        },
+        "cache": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "enum": ["none", "memory", "sqlite", "redis"] },
+            "maxTTL": { "type": "string" },
+            "maxEntryBytes": { "type": ["string", "integer"] },
+            "memory": { "type": "object" },
+            "sqlite": { "type": "object" },
+            "redis": {
+              "type": "object",
+              "properties": {
+                "addr": { "type": "string" },
+                "db": { "type": "integer", "minimum": 0 },
+                "username": { "type": "string" },
+                "tls": { "type": "boolean" },
+                "keyPrefix": { "type": "string" }
+              }
+            }
+          }
+        },
+        "log": {
+          "type": "object",
+          "properties": {
+            "level": { "type": "string", "enum": ["debug", "info", "warn", "error"] },
+            "format": { "type": "string", "enum": ["json", "text"] }
+          }
+        }
+      }
+    },
+    "redisPassword": {
+      "type": "object",
+      "properties": {
+        "existingSecret": { "type": "string" },
+        "key": { "type": "string" }
+      }
+    },
+    "persistence": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "existingClaim": { "type": "string" },
+        "storageClass": { "type": "string" },
+        "accessModes": { "type": "array", "items": { "type": "string" } },
+        "size": { "type": "string" }
+      }
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "metricsPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    }
+  }
+}

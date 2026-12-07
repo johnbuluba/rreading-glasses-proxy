@@ -1,0 +1,5 @@
+config:
+  local:
+    urls: [http://rreading-glasses:8788]
+  cache:
+    type: memory

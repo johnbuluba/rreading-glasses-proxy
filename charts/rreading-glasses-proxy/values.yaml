@@ -1,0 +1,128 @@
+# -- Number of replicas. Must be 1 with the sqlite cache; use the redis cache
+# for more than one replica.
+replicaCount: 1
+
+image:
+  # -- Image repository.
+  repository: ghcr.io/johnbuluba/rreading-glasses-proxy
+  # -- Image tag. Defaults to the chart appVersion.
+  tag: ""
+  # -- Image pull policy.
+  pullPolicy: IfNotPresent
+
+# -- Image pull secrets.
+imagePullSecrets: []
+# -- Override the chart name.
+nameOverride: ""
+# -- Override the full resource name.
+fullnameOverride: ""
+
+# -- Proxy configuration, rendered into config.yaml. Same schema as the
+# application's config file (see config.example.yaml in the repository);
+# `listen` and `adminListen` are set by the chart.
+config:
+  requestDeadline: 60s
+  fallbackOn: [429, 500, 502, 503, 504]
+  local:
+    # -- (list) Your rreading-glasses instance(s), tried in order. Required.
+    urls: []
+    timeout: 25s
+    cooldown:
+      failures: 3
+      duration: 60s
+  public:
+    enabled: true
+    url: https://hardcover.bookinfo.pro
+    timeout: 30s
+    maxConcurrent: 4
+    userAgent: ""
+  cache:
+    # -- none | memory | sqlite | redis. Only public fallback answers are cached.
+    type: none
+    maxTTL: 6h
+    maxEntryBytes: 8MiB
+    memory:
+      maxBytes: 128MiB
+    sqlite:
+      path: /data/cache.db
+      cleanupInterval: 10m
+    redis:
+      addr: redis:6379
+      db: 0
+      username: ""
+      tls: false
+      keyPrefix: "rrgp:"
+  log:
+    level: info
+    format: json
+
+# Redis password from an existing Secret (sets RRGP_CACHE__REDIS__PASSWORD).
+redisPassword:
+  # -- Name of an existing Secret holding the Redis password.
+  existingSecret: ""
+  # -- Key in that Secret.
+  key: password
+
+# Storage for the sqlite cache, mounted at /data. Without it, /data is an
+# emptyDir (cache lost when the pod is replaced).
+persistence:
+  # -- Create (or use) a PersistentVolumeClaim for /data.
+  enabled: false
+  # -- Use an existing claim instead of creating one.
+  existingClaim: ""
+  # -- Storage class ("" = cluster default).
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+
+service:
+  type: ClusterIP
+  # -- Port Bookshelf/Readarr talk to.
+  port: 8788
+  # -- Port for /metrics.
+  metricsPort: 9090
+  annotations: {}
+
+serviceMonitor:
+  # -- Create a Prometheus Operator ServiceMonitor.
+  enabled: false
+  interval: 30s
+  scrapeTimeout: 10s
+  labels: {}
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 256Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# -- Extra environment variables (e.g. RRGP_* overrides).
+extraEnv: []
+# -- Extra envFrom sources.
+extraEnvFrom: []
+# -- Extra volumes.
+extraVolumes: []
+# -- Extra volume mounts.
+extraVolumeMounts: []
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

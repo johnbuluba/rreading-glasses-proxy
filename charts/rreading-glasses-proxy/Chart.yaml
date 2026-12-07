@@ -1,0 +1,32 @@
+apiVersion: v2
+name: rreading-glasses-proxy
+description: Reverse proxy for rreading-glasses metadata servers with a public-instance fallback and optional caching.
+type: application
+version: 0.1.0 # x-release-please-version
+appVersion: "0.1.0" # x-release-please-version
+kubeVersion: ">=1.25.0-0"
+home: https://github.com/johnbuluba/rreading-glasses-proxy
+sources:
+  - https://github.com/johnbuluba/rreading-glasses-proxy
+keywords:
+  - rreading-glasses
+  - readarr
+  - bookshelf
+  - hardcover
+  - metadata
+  - proxy
+maintainers:
+  - name: johnbuluba
+    url: https://github.com/johnbuluba
+annotations:
+  artifacthub.io/license: GPL-3.0-or-later
+  artifacthub.io/category: integration-delivery
+  artifacthub.io/operator: "false"
+  artifacthub.io/links: |
+    - name: Source
+      url: https://github.com/johnbuluba/rreading-glasses-proxy
+    - name: rreading-glasses
+      url: https://github.com/blampe/rreading-glasses
+  artifacthub.io/images: |
+    - name: rreading-glasses-proxy
+      image: ghcr.io/johnbuluba/rreading-glasses-proxy:0.1.0 # x-release-please-version

@@ -1,0 +1,13 @@
+replicaCount: 2
+config:
+  local:
+    urls: [http://rg-a:8788, http://rg-b:8788]
+    timeout: 15s
+  cache:
+    type: redis
+    redis:
+      addr: dragonfly:6379
+redisPassword:
+  existingSecret: redis-auth
+serviceMonitor:
+  enabled: true

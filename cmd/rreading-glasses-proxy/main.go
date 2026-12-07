@@ -37,6 +37,7 @@ func run(args, environ []string) error {
 	fs := flag.NewFlagSet("rreading-glasses-proxy", flag.ContinueOnError)
 	configPath := fs.String("config", "", "path to a YAML config file (env RRGP_CONFIG)")
 	showVersion := fs.Bool("version", false, "print version and exit")
+	checkConfig := fs.Bool("check-config", false, "load and validate the configuration, then exit")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -54,6 +55,13 @@ func run(args, environ []string) error {
 	}
 	if err := cfg.Validate(); err != nil {
 		return fmt.Errorf("invalid configuration:\n%w", err)
+	}
+	if *checkConfig {
+		fmt.Println("configuration is valid")
+		for _, w := range cfg.Warnings() {
+			fmt.Println("warning:", w)
+		}
+		return nil
 	}
 
 	log := newLogger(cfg.Log)
