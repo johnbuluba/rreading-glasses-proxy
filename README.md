@@ -83,7 +83,8 @@ Settings are read in this order, later ones winning:
    between list items. For example `RRGP_LOCAL__URLS=http://a:8788,http://b:8788`,
    `RRGP_CACHE__TYPE=sqlite`, `RRGP_CACHE__REDIS__PASSWORD=...`.
 
-`rreading-glasses-proxy --check-config` validates the configuration and exits.
+Unknown keys in the file are an error; unknown `RRGP_*` variables are logged as a warning
+at start-up. `rreading-glasses-proxy --check-config` validates the configuration and exits.
 
 | Key | Default | Meaning |
 |---|---|---|

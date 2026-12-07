@@ -204,3 +204,21 @@ func TestByteSize(t *testing.T) {
 		t.Error(ByteSize(128 << 20).String())
 	}
 }
+
+func TestUnknownKeysRejected(t *testing.T) {
+	cfg, err := Load("", []string{"RRGP_CACHE_TYPE=sqlite", "RRGP_LOCAL__URLS=http://a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Cache.Type != CacheNone || len(cfg.Warnings()) != 1 || !strings.Contains(cfg.Warnings()[0], "RRGP_CACHE_TYPE") {
+		t.Fatalf("unknown env var not reported: %v", cfg.Warnings())
+	}
+	p := writeFile(t, "cache:\n  tpye: memory\n")
+	if _, err := Load(p, nil); err == nil || !strings.Contains(err.Error(), "cache.tpye") {
+		t.Fatalf("typo in file accepted: %v", err)
+	}
+	// Known keys at every level, including list and map-free leaves, are accepted.
+	if _, err := Load("", []string{"RRGP_CACHE__REDIS__KEYPREFIX=x", "RRGP_LOCAL__COOLDOWN__FAILURES=0", "RRGP_LOG__LEVEL=debug"}); err != nil {
+		t.Fatal(err)
+	}
+}

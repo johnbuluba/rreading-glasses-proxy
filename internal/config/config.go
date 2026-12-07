@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"reflect"
+	"sort"
 	"strings"
 	"time"
 
@@ -36,6 +38,8 @@ type Config struct {
 	Public          Public        `koanf:"public" yaml:"public"`
 	Cache           Cache         `koanf:"cache" yaml:"cache"`
 	Log             Log           `koanf:"log" yaml:"log"`
+
+	unknownEnv []string // RRGP_* variables that match no config key
 }
 
 // Local configures the user's own rreading-glasses instances.
@@ -141,12 +145,29 @@ func Load(path string, environ []string) (*Config, error) {
 		if err := yaml.Unmarshal(raw, &m); err != nil {
 			return nil, fmt.Errorf("parsing config file %s: %w", path, err)
 		}
-		if err := k.Load(confmap.Provider(lowerKeys(m), "."), nil); err != nil {
+		fileKeys := koanf.New(".")
+		if err := fileKeys.Load(confmap.Provider(lowerKeys(m), "."), nil); err != nil {
+			return nil, err
+		}
+		if unknown := unknownKeys(fileKeys.Keys()); len(unknown) > 0 {
+			return nil, fmt.Errorf("unknown key(s) in %s: %s", path, strings.Join(unknown, ", "))
+		}
+		if err := k.Merge(fileKeys); err != nil {
 			return nil, err
 		}
 	}
 
-	if err := k.Load(confmap.Provider(envMap(environ), "."), nil); err != nil {
+	// Unknown RRGP_* variables only warn: Kubernetes injects <SERVICE>_PORT
+	// style variables that may share the prefix.
+	envKeys := koanf.New(".")
+	if err := envKeys.Load(confmap.Provider(envMap(environ), "."), nil); err != nil {
+		return nil, err
+	}
+	unknownEnv := unknownKeys(envKeys.Keys())
+	for _, key := range unknownEnv {
+		envKeys.Delete(key)
+	}
+	if err := k.Merge(envKeys); err != nil {
 		return nil, err
 	}
 
@@ -158,6 +179,9 @@ func Load(path string, environ []string) (*Config, error) {
 		cfg.Local.URLs[i] = strings.TrimSpace(u)
 	}
 	cfg.Cache.Type = strings.ToLower(strings.TrimSpace(cfg.Cache.Type))
+	for _, key := range unknownEnv {
+		cfg.unknownEnv = append(cfg.unknownEnv, EnvPrefix+strings.ToUpper(strings.ReplaceAll(key, ".", "__")))
+	}
 	return cfg, nil
 }
 
@@ -186,6 +210,36 @@ func envMap(environ []string) map[string]any {
 		}
 		out[key] = val
 	}
+	return out
+}
+
+// knownKeys lists every leaf config key, derived from the koanf struct tags.
+var knownKeys = func() map[string]bool {
+	keys := map[string]bool{}
+	var walk func(t reflect.Type, prefix string)
+	walk = func(t reflect.Type, prefix string) {
+		for i := range t.NumField() {
+			f := t.Field(i)
+			key := prefix + f.Tag.Get("koanf")
+			if f.Type.Kind() == reflect.Struct && f.Type != reflect.TypeFor[time.Duration]() {
+				walk(f.Type, key+".")
+				continue
+			}
+			keys[key] = true
+		}
+	}
+	walk(reflect.TypeFor[Config](), "")
+	return keys
+}()
+
+func unknownKeys(keys []string) []string {
+	var out []string
+	for _, k := range keys {
+		if !knownKeys[k] {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
 	return out
 }
 
@@ -303,6 +357,10 @@ func (c *Config) Warnings() []string {
 		w = append(w, fmt.Sprintf(
 			"local.timeout x %d instance(s) + public.timeout = %s exceeds requestDeadline %s; later attempts may get no time",
 			len(c.Local.URLs), budget, c.RequestDeadline))
+	}
+	if len(c.unknownEnv) > 0 {
+		w = append(w, fmt.Sprintf("ignoring unknown environment variable(s) %s (use \"__\" between levels, e.g. RRGP_CACHE__TYPE)",
+			strings.Join(c.unknownEnv, ", ")))
 	}
 	if !c.Public.Enabled && c.Cache.Type != CacheNone {
 		w = append(w, "cache is enabled but public fallback is disabled; nothing will be cached")
