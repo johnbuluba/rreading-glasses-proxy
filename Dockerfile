@@ -16,9 +16,13 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
       -X github.com/johnbuluba/rreading-glasses-proxy/internal/version.Commit=${COMMIT} \
       -X github.com/johnbuluba/rreading-glasses-proxy/internal/version.Date=${DATE}" \
       -o /out/rreading-glasses-proxy ./cmd/rreading-glasses-proxy
+# Default location of the sqlite cache; owned by the runtime user so a fresh
+# Docker volume mounted here is writable.
+RUN mkdir -p /out/data
 
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/rreading-glasses-proxy /usr/local/bin/rreading-glasses-proxy
+COPY --from=build --chown=65532:65532 /out/data /data
 EXPOSE 8788 9090
 USER nonroot:nonroot
 ENTRYPOINT ["/usr/local/bin/rreading-glasses-proxy"]
