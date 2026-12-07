@@ -79,6 +79,11 @@ tasks:
       - go vet ./...
       - golangci-lint run ./...
 
+  vuln:
+    desc: Check for known vulnerabilities reachable from the code (govulncheck)
+    cmds:
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
   fmt:
     desc: Format the code
     cmds:
@@ -140,6 +145,7 @@ tasks:
     desc: Run everything CI runs (lint, all tests, chart checks, workflow lint)
     cmds:
       - task: lint
+      - task: vuln
       - task: test:all
       - task: chart:lint
       - task: actionlint

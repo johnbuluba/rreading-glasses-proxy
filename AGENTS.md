@@ -32,6 +32,7 @@ Use the [Taskfile](Taskfile.yml) (`task --list`):
 - `task test`: unit tests with `-race` (Redis store tests are skipped)
 - `task test:all`: also runs the Redis store tests against a throwaway container (needs Docker)
 - `task lint`: `go vet` + golangci-lint (config in `.golangci.yml`)
+- `task vuln`: govulncheck (known vulnerabilities reachable from the code)
 - `task chart:lint`: lint/render every `ci/*-values.yaml`, kubeconform, `--check-config`
 - `task ci`: everything CI runs
 - `task docker:build` / `task docker:buildx`: local image / all platforms
