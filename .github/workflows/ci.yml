@@ -47,7 +47,7 @@ jobs:
           go-version-file: go.mod
       - uses: azure/setup-helm@v5
         with:
-          version: v3.19.0
+          version: v4.1.4
       - name: Install kubeconform
         run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
       - name: Build binary for config checks
@@ -68,8 +68,10 @@ jobs:
       - name: Invalid values must fail
         working-directory: charts/rreading-glasses-proxy
         run: |
-          ! helm template t . 2>/dev/null
-          ! helm template t . -f ci/sqlite-values.yaml --set replicaCount=2 2>/dev/null
+          if helm template t . >/dev/null 2>&1; then echo "rendered without local.urls"; exit 1; fi
+          if helm template t . -f ci/sqlite-values.yaml --set replicaCount=2 >/dev/null 2>&1; then
+            echo "rendered sqlite with 2 replicas"; exit 1
+          fi
 
   image:
     runs-on: ubuntu-latest
