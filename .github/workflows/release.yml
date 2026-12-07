@@ -72,7 +72,7 @@ jobs:
       - uses: azure/setup-helm@v5
         with:
           # renovate: datasource=github-releases depName=helm/helm
-          version: v4.1.4
+          version: v4.3.3
       - name: Package and push chart
         run: |
           set -euo pipefail
