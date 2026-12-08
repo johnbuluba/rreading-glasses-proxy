@@ -107,6 +107,17 @@ success nor as a failure of the upstream.
 HEAD follows the same path and can be served from a GET cache entry. A HEAD that reaches
 the public instance is sent as HEAD and not cached.
 
+### Author refreshes
+
+`GET /author/{id}` without `?edition=` is an author refresh: Bookshelf/Readarr replaces its
+view of the author, its works and series with the answer. By default
+(`public.authorRefresh: false`) such requests are never answered from the public instance
+or the cache, only by local instances; if they all fail, the client gets the local error and
+retries on its next scheduled refresh (attempt outcome `skipped_author_refresh`). Even with
+a matching ID, another instance's author can list different works, which would add or drop
+books. `/author/{id}?edition=N` is a book lookup (the target of `/book/{id}` redirects) and
+still falls back, with the ID check.
+
 ### Other methods
 
 POST, DELETE and the rest go to the first local instance not in cooldown, with no
