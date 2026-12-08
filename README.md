@@ -129,7 +129,10 @@ warns at start-up otherwise.
    in `fallbackOn` is returned as is, including `404`, redirects and large bodies (streamed).
 2. If all failed: a fresh cache entry, if the cache is enabled.
 3. Otherwise the public instance. `200` and redirects are returned and cached; `404` and
-   other client errors are returned but not cached.
+   other client errors are returned but not cached. A `200` for `/author/{id}`,
+   `/work/{id}` or `/series/{id}` whose `ForeignId` is not the requested ID (the public
+   instance merged it into another record) is refused, because Bookshelf would relink the
+   author and orphan its books.
 4. If everything failed: the last local error (status and body), else the public error,
    else `504`.
 
@@ -168,7 +171,7 @@ Metrics on `adminListen` at `/metrics`:
 |---|---|
 | `rrgp_requests_total` | `method`, `source`, `code` |
 | `rrgp_request_duration_seconds` | `source` |
-| `rrgp_upstream_attempts_total` | `upstream`, `outcome` (`ok`, `fallback_status`, `timeout`, `error`, `skipped_cooldown`) |
+| `rrgp_upstream_attempts_total` | `upstream`, `outcome` (`ok`, `fallback_status`, `timeout`, `error`, `skipped_cooldown`, `id_mismatch`) |
 | `rrgp_upstream_cooldown` | `upstream` |
 | `rrgp_cache_operations_total` | `op`, `result` |
 | `rrgp_public_inflight` | |

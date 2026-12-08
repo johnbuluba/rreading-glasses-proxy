@@ -49,6 +49,8 @@ These are deliberate design decisions; changing them needs a design-doc update:
   429/500/502/503/504).
 - Only GET/HEAD fall back. Other methods go to a local instance only and are never cached.
 - Only public answers are cached; local answers never are.
+- Public answers for `/author|/work|/series/{id}` are only used if their `ForeignId` equals
+  the requested ID; anything else corrupts the client's library.
 - Nothing identifying the client is sent to the public instance: only `Accept`,
   `Accept-Encoding` and the proxy's own `User-Agent`.
 - Response bodies pass through unchanged (gzip is only decompressed for clients that do not

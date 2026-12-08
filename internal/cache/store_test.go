@@ -190,15 +190,15 @@ func TestNewSelectsBackend(t *testing.T) {
 func TestKey(t *testing.T) {
 	a, _ := url.Parse("/author/1?b=2&a=1")
 	b, _ := url.Parse("/author/1?a=1&b=2")
-	if Key(a) != Key(b) || Key(a) != "v1:/author/1?a=1&b=2" {
+	if Key(a) != Key(b) || Key(a) != "v2:/author/1?a=1&b=2" {
 		t.Fatalf("%q vs %q", Key(a), Key(b))
 	}
 	c, _ := url.Parse("/work/5")
-	if Key(c) != "v1:/work/5" {
+	if Key(c) != "v2:/work/5" {
 		t.Fatal(Key(c))
 	}
 	d, _ := url.Parse("/book/bulk?id=3&id=1")
-	if Key(d) != "v1:/book/bulk?id=3&id=1" {
+	if Key(d) != "v2:/book/bulk?id=3&id=1" {
 		t.Fatal(Key(d))
 	}
 }

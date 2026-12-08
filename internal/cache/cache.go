@@ -50,7 +50,9 @@ type Store interface {
 }
 
 // KeyVersion prefixes every key so the entry format can change later.
-const KeyVersion = "v1:"
+// v2: entries for /author, /work and /series are verified to carry the
+// requested ID; v1 entries may not be and are never read.
+const KeyVersion = "v2:"
 
 // Key returns the cache key for a request URL: path plus query with the
 // parameters sorted by name (values keep their order).
