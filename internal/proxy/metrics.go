@@ -24,7 +24,7 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 		}, []string{"source"}),
 		attempts: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "rrgp_upstream_attempts_total",
-			Help: "Upstream attempts by upstream host and outcome (ok, fallback_status, timeout, error, skipped_cooldown, id_mismatch).",
+			Help: "Upstream attempts by upstream host and outcome (ok, fallback_status, timeout, error, skipped_cooldown, id_mismatch, skipped_author_refresh).",
 		}, []string{"upstream", "outcome"}),
 		cooldown: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "rrgp_upstream_cooldown",

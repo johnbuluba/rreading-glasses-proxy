@@ -62,6 +62,9 @@ type Public struct {
 	Timeout       time.Duration `koanf:"timeout" yaml:"timeout"`
 	MaxConcurrent int           `koanf:"maxconcurrent" yaml:"maxConcurrent"`
 	UserAgent     string        `koanf:"useragent" yaml:"userAgent"`
+	// AuthorRefresh allows author refreshes (GET /author/{id} without
+	// ?edition=) to be answered from the public instance or the cache.
+	AuthorRefresh bool `koanf:"authorrefresh" yaml:"authorRefresh"`
 }
 
 // Cache configures the cache of public fallback answers.

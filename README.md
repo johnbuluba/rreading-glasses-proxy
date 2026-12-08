@@ -103,6 +103,7 @@ at start-up. `rreading-glasses-proxy --check-config` validates the configuration
 | `public.timeout` | `30s` | Time to response headers. |
 | `public.maxConcurrent` | `4` | Concurrent requests to the public instance. |
 | `public.userAgent` | `rreading-glasses-proxy/<version> (+project URL)` | |
+| `public.authorRefresh` | `false` | Also answer author refreshes (`GET /author/{id}`) from the public instance and the cache. Off by default: see below. |
 | `cache.type` | `none` | `none`, `memory`, `sqlite` or `redis`. |
 | `cache.maxTTL` | `6h` | Upper bound for the public answer's `s-maxage`. |
 | `cache.maxEntryBytes` | `8MiB` | Larger answers are served but not cached. |
@@ -135,6 +136,12 @@ warns at start-up otherwise.
    author and orphan its books.
 4. If everything failed: the last local error (status and body), else the public error,
    else `504`.
+
+**Author refreshes** (`GET /author/{id}` without `?edition=`) are only answered by your
+own instances unless `public.authorRefresh` is enabled. Another instance's view of an
+author can differ (merged records, a different list of works), and Bookshelf would rewrite
+your library to match it. A failed refresh is simply retried on the next run. Book lookups
+(`/book/…`, which lead to `/author/{id}?edition=…`) and searches still fall back.
 
 **Other methods** (`POST /book/bulk`, `DELETE` cache refreshes) go to the first local
 instance only: no fallback, no cache.
@@ -171,7 +178,7 @@ Metrics on `adminListen` at `/metrics`:
 |---|---|
 | `rrgp_requests_total` | `method`, `source`, `code` |
 | `rrgp_request_duration_seconds` | `source` |
-| `rrgp_upstream_attempts_total` | `upstream`, `outcome` (`ok`, `fallback_status`, `timeout`, `error`, `skipped_cooldown`, `id_mismatch`) |
+| `rrgp_upstream_attempts_total` | `upstream`, `outcome` (`ok`, `fallback_status`, `timeout`, `error`, `skipped_cooldown`, `id_mismatch`, `skipped_author_refresh`) |
 | `rrgp_upstream_cooldown` | `upstream` |
 | `rrgp_cache_operations_total` | `op`, `result` |
 | `rrgp_public_inflight` | |

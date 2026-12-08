@@ -239,6 +239,18 @@ func (p *Proxy) serveRead(ctx context.Context, w http.ResponseWriter, r *http.Re
 		return SourceNone // client gone: do not start a fallback
 	}
 
+	if !p.cfg.Public.AuthorRefresh && isAuthorRefresh(r) {
+		// Author refreshes are not answered from another instance: its view of
+		// an author (merged records, different works) can rewrite the
+		// client's library. The client retries on its next refresh.
+		if p.public != nil {
+			p.m.attempts.WithLabelValues(p.public.label, "skipped_author_refresh").Inc()
+			rl.add(p.public, "skipped_author_refresh", 0, 0)
+		}
+		p.writeFailure(w, r, localErr)
+		return SourceNone
+	}
+
 	key := cache.Key(r.URL)
 	if p.caching && ctx.Err() == nil {
 		e, ok, err := p.store.Get(ctx, key)
@@ -272,11 +284,31 @@ func (p *Proxy) serveRead(ctx context.Context, w http.ResponseWriter, r *http.Re
 		p.writeBuffered(w, localErr, SourceNone)
 	case publicErr != nil:
 		p.writeBuffered(w, publicErr, SourceNone)
+	default:
+		p.writeFailure(w, r, nil)
+	}
+	return SourceNone
+}
+
+// writeFailure answers a read nobody could serve: the local error if there is
+// one, else 504 (nothing when the client has gone).
+func (p *Proxy) writeFailure(w http.ResponseWriter, r *http.Request, localErr *buffered) {
+	switch {
+	case localErr != nil:
+		p.writeBuffered(w, localErr, SourceNone)
 	case r.Context().Err() != nil:
 	default:
 		p.fail(w, http.StatusGatewayTimeout, "no metadata upstream answered in time")
 	}
-	return SourceNone
+}
+
+// authorRefreshPath matches GET /author/{id}; with ?edition= it is a book
+// lookup instead (the target of /book/{id} redirects).
+var authorRefreshPath = regexp.MustCompile(`^/author/[0-9]+$`)
+
+// isAuthorRefresh reports whether r is an author refresh rather than a book lookup.
+func isAuthorRefresh(r *http.Request) bool {
+	return authorRefreshPath.MatchString(r.URL.Path) && !r.URL.Query().Has("edition")
 }
 
 // servePublic tries the public instance. It returns the source if it wrote

@@ -358,8 +358,8 @@ func TestPublic404PassedThroughNotCached(t *testing.T) {
 	local := newFake(t, status(500, "down"))
 	pub := newFake(t, status(404, "not found"))
 	s := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
-	expect(t, s.do("GET", "/author/5"), 404, SourcePublic, "not found")
-	expect(t, s.do("GET", "/author/5"), 404, SourcePublic, "not found")
+	expect(t, s.do("GET", "/search/5"), 404, SourcePublic, "not found")
+	expect(t, s.do("GET", "/search/5"), 404, SourcePublic, "not found")
 	if pub.hits.Load() != 2 {
 		t.Fatal("404 was cached")
 	}
@@ -666,7 +666,7 @@ func publicAuthor(foreignID int) http.HandlerFunc {
 func TestPublicAnswerWithDifferentIDIsRejected(t *testing.T) {
 	local := newFake(t, status(500, "local over quota"))
 	pub := newFake(t, publicAuthor(344588)) // merged/canonical author
-	s := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
+	s := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, withAuthorRefresh, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
 
 	expect(t, s.do("GET", "/author/62001", "Accept-Encoding", "gzip"), 500, SourceNone, "local over quota")
 	expect(t, s.do("GET", "/author/62001"), 500, SourceNone, "local over quota")
@@ -684,7 +684,7 @@ func TestPublicAnswerWithDifferentIDIsRejected(t *testing.T) {
 func TestPublicAnswerWithSameIDIsUsed(t *testing.T) {
 	local := newFake(t, status(500, ""))
 	pub := newFake(t, publicAuthor(67839))
-	s := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
+	s := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, withAuthorRefresh, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
 	rec := s.do("GET", "/author/67839")
 	expect(t, rec, 200, SourcePublic, `{"ForeignId":67839,"Name":"x","Works":[]}`)
 	pub.Close()
@@ -713,14 +713,14 @@ func TestIdentityCheckEdgeCases(t *testing.T) {
 		"string id": publicJSON(`{"ForeignId":"12"}`, 60),
 	} {
 		pub := newFake(t, h)
-		s := newProxy(t, []string{local.URL}, pub.URL)
+		s := newProxy(t, []string{local.URL}, pub.URL, withAuthorRefresh)
 		if rec := s.do("GET", "/author/7"); rec.Code != 500 || rec.Header().Get(HeaderSource) != SourceNone {
 			t.Errorf("%s: got %d %q", name, rec.Code, rec.Header().Get(HeaderSource))
 		}
 	}
 	// HEAD on an identity path cannot be verified, so it is not answered from public.
 	pub := newFake(t, publicAuthor(7))
-	s := newProxy(t, []string{local.URL}, pub.URL)
+	s := newProxy(t, []string{local.URL}, pub.URL, withAuthorRefresh)
 	if rec := s.do("HEAD", "/author/7"); rec.Code != 500 {
 		t.Errorf("HEAD: got %d", rec.Code)
 	}
@@ -730,5 +730,63 @@ func TestIdentityCheckEdgeCases(t *testing.T) {
 	}
 	if id, ok := identityID("/author/007"); !ok || id != "7" {
 		t.Errorf("leading zeros: %q %v", id, ok)
+	}
+}
+
+func withAuthorRefresh(c *config.Config) { c.Public.AuthorRefresh = true }
+
+func TestAuthorRefreshNotAnsweredFromPublicByDefault(t *testing.T) {
+	local := newFake(t, status(500, "local over quota"))
+	pub := newFake(t, publicAuthor(67839))
+	s := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
+
+	start := time.Now()
+	expect(t, s.do("GET", "/author/67839"), 500, SourceNone, "local over quota")
+	if pub.hits.Load() != 0 {
+		t.Fatalf("author refresh reached the public instance")
+	}
+	if time.Since(start) > 200*time.Millisecond {
+		t.Fatal("author refresh waited for the public instance")
+	}
+	if got := testutil.ToFloat64(s.p.m.attempts.WithLabelValues(s.p.public.label, "skipped_author_refresh")); got != 1 {
+		t.Fatalf("skipped_author_refresh metric = %v", got)
+	}
+
+	// Book lookups (the /book/{id} redirect target) still fall back, ID-checked.
+	expect(t, s.do("GET", "/author/67839?edition=5"), 200, SourcePublic, "")
+	if pub.hits.Load() != 1 {
+		t.Fatalf("book lookup did not fall back: hits = %d", pub.hits.Load())
+	}
+}
+
+func TestAuthorRefreshNotServedFromCacheByDefault(t *testing.T) {
+	local := newFake(t, status(500, "down"))
+	pub := newFake(t, publicAuthor(1))
+	allowed := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, withAuthorRefresh)
+	disallowed := newProxy(t, []string{local.URL}, pub.URL)
+	disallowed.p.store, disallowed.p.caching = allowed.p.store, true // share one cache
+
+	expect(t, allowed.do("GET", "/author/1"), 200, SourcePublic, "")
+	expect(t, disallowed.do("GET", "/author/1"), 500, SourceNone, "down")
+}
+
+func TestAuthorRefreshWithoutAnyLocalAnswer(t *testing.T) {
+	local := newFake(t, func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+	pub := newFake(t, publicAuthor(1))
+	s := newProxy(t, []string{local.URL}, pub.URL)
+	expect(t, s.do("GET", "/author/1"), 504, SourceNone, "")
+	if pub.hits.Load() != 0 {
+		t.Fatal("public hit")
+	}
+}
+
+func TestIsAuthorRefresh(t *testing.T) {
+	for target, want := range map[string]bool{
+		"/author/1": true, "/author/123?x=1": true, "/author/1?edition=2": false,
+		"/author/changed": false, "/work/1": false, "/author/1/x": false,
+	} {
+		if got := isAuthorRefresh(httptest.NewRequest("GET", target, nil)); got != want {
+			t.Errorf("%s: %v", target, got)
+		}
 	}
 }

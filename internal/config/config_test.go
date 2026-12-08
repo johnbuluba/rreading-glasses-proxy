@@ -40,7 +40,7 @@ func TestDefaults(t *testing.T) {
 	if cfg.Cache.MaxEntryBytes != 8<<20 || cfg.Cache.Memory.MaxBytes != 128<<20 {
 		t.Errorf("sizes wrong: %v %v", cfg.Cache.MaxEntryBytes, cfg.Cache.Memory.MaxBytes)
 	}
-	if cfg.Public.URL != "https://hardcover.bookinfo.pro" || cfg.Public.MaxConcurrent != 4 || !cfg.Public.Enabled {
+	if cfg.Public.URL != "https://hardcover.bookinfo.pro" || cfg.Public.MaxConcurrent != 4 || !cfg.Public.Enabled || cfg.Public.AuthorRefresh {
 		t.Errorf("public wrong: %+v", cfg.Public)
 	}
 	if cfg.Cache.Type != CacheNone || cfg.Cache.Redis.KeyPrefix != "rrgp:" || cfg.Cache.SQLite.Path != "/data/cache.db" {
@@ -102,6 +102,7 @@ cache:
 		"RRGP_CACHE__MAXTTL=3h",
 		"RRGP_FALLBACKON=500,502",
 		"RRGP_PUBLIC__ENABLED=false",
+		"RRGP_PUBLIC__AUTHORREFRESH=true",
 		"RRGP_CACHE__REDIS__PASSWORD=s3cret,with,commas",
 		"RRGP_CONFIG=/ignored.yaml",
 		"OTHER_VAR=1",
@@ -122,8 +123,8 @@ cache:
 	if !reflect.DeepEqual(cfg.FallbackOn, []int{500, 502}) {
 		t.Errorf("fallbackOn = %v", cfg.FallbackOn)
 	}
-	if cfg.Public.Enabled {
-		t.Error("public.enabled not overridden")
+	if cfg.Public.Enabled || !cfg.Public.AuthorRefresh {
+		t.Error("public.enabled/authorRefresh not overridden")
 	}
 	if cfg.Cache.Redis.Password != "s3cret,with,commas" {
 		t.Errorf("password mangled: %q", cfg.Cache.Redis.Password)

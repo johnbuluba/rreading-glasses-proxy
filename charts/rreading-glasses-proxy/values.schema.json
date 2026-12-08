@@ -40,7 +40,8 @@
             "url": { "type": "string", "pattern": "^https?://" },
             "timeout": { "type": "string" },
             "maxConcurrent": { "type": "integer", "minimum": 1 },
-            "userAgent": { "type": "string" }
+            "userAgent": { "type": "string" },
+            "authorRefresh": { "type": "boolean" }
           }
         },
         "cache": {

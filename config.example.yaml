@@ -27,6 +27,11 @@ public:
   timeout: 30s
   maxConcurrent: 4       # be gentle with the community instance
   userAgent: ""          # empty = rreading-glasses-proxy/<version> (+project URL)
+  # Also answer author refreshes (GET /author/{id}) from the public instance and
+  # the cache. Off by default: another instance's view of an author (merged
+  # records, different works) can rewrite your library. Book lookups and
+  # searches fall back either way.
+  authorRefresh: false
 
 cache:
   type: none             # none | memory | sqlite | redis (caches public answers only)
