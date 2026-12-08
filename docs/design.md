@@ -13,8 +13,10 @@ out, rreading-glasses does not pass the 429 on: each uncached lookup waits for i
 until the quota resets.
 
 Public instances such as `https://hardcover.bookinfo.pro` run the same software with the
-same Hardcover IDs, so their answers are interchangeable with a self-hosted instance's.
-The proxy uses one as a fallback.
+same Hardcover IDs, so their answers are usually interchangeable with a self-hosted
+instance's. The proxy uses one as a fallback. They are not always identical: a public
+instance can return a merged author under a different ID, which the proxy refuses to pass on
+(see the ID check below).
 
 ## Goals
 
@@ -87,6 +89,12 @@ default 60 s).
 3. **Public instance** (if enabled), limited to `public.maxConcurrent` requests in
    flight, with timeout `public.timeout`.
    - 200 or a redirect: served (`public`) and stored in the cache.
+   - **ID check:** a 200 for `/author/{id}`, `/work/{id}` or `/series/{id}` must carry the
+     requested ID as its top-level `ForeignId`. Public instances can answer with a merged,
+     canonical record under another ID (seen for authors); Bookshelf/Readarr then treats it
+     as a different author, relinks it and orphans its books. Such answers are neither served
+     nor cached (attempt outcome `id_mismatch`); the client gets the local error and skips
+     that refresh. `/book/…` lookups redirect to these paths and are checked on that hop.
    - 404 and other 4xx: passed through, not cached. The local instances could not answer,
      so this is the best information available.
    - 5xx, a `fallbackOn` status, timeout or error: go to 4.

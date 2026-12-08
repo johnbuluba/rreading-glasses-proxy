@@ -180,7 +180,7 @@ func TestFallbackStatuses(t *testing.T) {
 		local := newFake(t, status(code, "broken"))
 		pub := newFake(t, publicJSON(`{"from":"public"}`, 60))
 		s := newProxy(t, []string{local.URL}, pub.URL)
-		expect(t, s.do("GET", "/author/1"), 200, SourcePublic, `{"from":"public"}`)
+		expect(t, s.do("GET", "/search/1"), 200, SourcePublic, `{"from":"public"}`)
 	}
 }
 
@@ -214,7 +214,7 @@ func TestOverallDeadline(t *testing.T) {
 		c.Public.Timeout = 400 * time.Millisecond
 	})
 	start := time.Now()
-	expect(t, s.do("GET", "/author/1"), 504, SourceNone, "")
+	expect(t, s.do("GET", "/search/1"), 504, SourceNone, "")
 	if d := time.Since(start); d > 900*time.Millisecond {
 		t.Fatalf("took %s, deadline is 500ms", d)
 	}
@@ -224,7 +224,7 @@ func TestLocalsTriedInOrder(t *testing.T) {
 	first := newFake(t, status(500, "first down"))
 	second := newFake(t, status(200, "second"))
 	s := newProxy(t, []string{first.URL, second.URL}, "")
-	expect(t, s.do("GET", "/work/1"), 200, SourceLocal, "second")
+	expect(t, s.do("GET", "/search/w1"), 200, SourceLocal, "second")
 	if first.hits.Load() != 1 {
 		t.Fatal("first not tried")
 	}
@@ -237,17 +237,17 @@ func TestCooldownSkipsFailingLocal(t *testing.T) {
 		c.Local.Cooldown.Duration = 200 * time.Millisecond
 	})
 	for range 3 {
-		expect(t, s.do("GET", "/author/1"), 200, SourcePublic, "")
+		expect(t, s.do("GET", "/search/1"), 200, SourcePublic, "")
 	}
 	if got := testutil.ToFloat64(s.p.m.cooldown.WithLabelValues(s.p.locals[0].label)); got != 1 {
 		t.Fatalf("cooldown gauge = %v", got)
 	}
-	expect(t, s.do("GET", "/author/1"), 200, SourcePublic, "")
+	expect(t, s.do("GET", "/search/1"), 200, SourcePublic, "")
 	if local.hits.Load() != 3 {
 		t.Fatalf("local hit during cooldown: %d", local.hits.Load())
 	}
 	time.Sleep(250 * time.Millisecond)
-	expect(t, s.do("GET", "/author/1"), 200, SourcePublic, "") // probe
+	expect(t, s.do("GET", "/search/1"), 200, SourcePublic, "") // probe
 	if local.hits.Load() != 4 {
 		t.Fatal("no probe after cooldown")
 	}
@@ -263,10 +263,10 @@ func TestAllLocalsInCooldownGoStraightToPublic(t *testing.T) {
 	pub := newFake(t, publicJSON(`{}`, 60))
 	s := newProxy(t, []string{slow.URL}, pub.URL)
 	for range 3 {
-		s.do("GET", "/author/1")
+		s.do("GET", "/search/1")
 	}
 	start := time.Now()
-	expect(t, s.do("GET", "/author/1"), 200, SourcePublic, "")
+	expect(t, s.do("GET", "/search/1"), 200, SourcePublic, "")
 	if d := time.Since(start); d > 150*time.Millisecond {
 		t.Fatalf("waited %s although local is in cooldown", d)
 	}
@@ -307,9 +307,9 @@ func TestPublicAnswerCachedAndServedFromCache(t *testing.T) {
 		publicJSON(`{"cached":true}`, 600)(w, r)
 	})
 	s := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
-	expect(t, s.do("GET", "/author/1?b=2&a=1", "Accept-Encoding", "gzip"), 200, SourcePublic, "")
+	expect(t, s.do("GET", "/search/1?b=2&a=1", "Accept-Encoding", "gzip"), 200, SourcePublic, "")
 	pubDown.Store(true)
-	rec := s.do("GET", "/author/1?a=1&b=2", "Accept-Encoding", "gzip")
+	rec := s.do("GET", "/search/1?a=1&b=2", "Accept-Encoding", "gzip")
 	expect(t, rec, 200, SourceCache, "")
 	if rec.Header().Get("Content-Encoding") != "gzip" || !bytes.Equal(rec.Body.Bytes(), gz(`{"cached":true}`)) {
 		t.Fatalf("cached body/encoding wrong: %q", rec.Header())
@@ -335,9 +335,9 @@ func TestLocalAlwaysPreferredOverCache(t *testing.T) {
 	})
 	pub := newFake(t, publicJSON(`{}`, 600))
 	s := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
-	s.do("GET", "/work/1")
+	s.do("GET", "/search/w1")
 	localDown.Store(false)
-	expect(t, s.do("GET", "/work/1"), 200, SourceLocal, "fresh local")
+	expect(t, s.do("GET", "/search/w1"), 200, SourceLocal, "fresh local")
 }
 
 func TestCacheTTL(t *testing.T) {
@@ -437,11 +437,11 @@ func TestRedirectsAndLocationRewrite(t *testing.T) {
 
 	// Relative local redirects pass through unchanged.
 	local2 := newFake(t, func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/author/1?edition=2", http.StatusSeeOther)
+		http.Redirect(w, r, "/search/1?edition=2", http.StatusSeeOther)
 	})
 	s2 := newProxy(t, []string{local2.URL}, "")
 	rec = s2.do("GET", "/book/2")
-	if rec.Code != 303 || rec.Header().Get("Location") != "/author/1?edition=2" {
+	if rec.Code != 303 || rec.Header().Get("Location") != "/search/1?edition=2" {
 		t.Fatalf("local redirect: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 }
@@ -449,7 +449,7 @@ func TestRedirectsAndLocationRewrite(t *testing.T) {
 func TestHead(t *testing.T) {
 	local := newFake(t, status(200, "body"))
 	s := newProxy(t, []string{local.URL}, "")
-	rec := s.do("HEAD", "/author/1")
+	rec := s.do("HEAD", "/search/1")
 	if rec.Code != 200 || rec.Body.Len() != 0 || rec.Header().Get(HeaderSource) != SourceLocal {
 		t.Fatalf("%d %q", rec.Code, rec.Body.String())
 	}
@@ -457,7 +457,7 @@ func TestHead(t *testing.T) {
 	down := newFake(t, status(500, ""))
 	pub := newFake(t, publicJSON(`{}`, 60))
 	s = newProxy(t, []string{down.URL}, pub.URL, withMemoryCache)
-	rec = s.do("HEAD", "/author/1")
+	rec = s.do("HEAD", "/search/1")
 	if rec.Code != 200 || rec.Body.Len() != 0 || rec.Header().Get(HeaderSource) != SourcePublic {
 		t.Fatalf("public HEAD: %d %q", rec.Code, rec.Header())
 	}
@@ -466,16 +466,16 @@ func TestHead(t *testing.T) {
 	}
 	// HEAD answers are not cached.
 	pub.Close()
-	expect(t, s.do("GET", "/author/1"), 500, SourceNone, "")
+	expect(t, s.do("GET", "/search/1"), 500, SourceNone, "")
 }
 
 func TestHeadServedFromGetCacheEntry(t *testing.T) {
 	down := newFake(t, status(500, ""))
 	pub := newFake(t, publicJSON(`{"a":1}`, 60))
 	s := newProxy(t, []string{down.URL}, pub.URL, withMemoryCache, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
-	s.do("GET", "/author/1")
+	s.do("GET", "/search/1")
 	pub.Close()
-	rec := s.do("HEAD", "/author/1")
+	rec := s.do("HEAD", "/search/1")
 	if rec.Code != 200 || rec.Body.Len() != 0 || rec.Header().Get(HeaderSource) != SourceCache {
 		t.Fatalf("%d %q", rec.Code, rec.Header())
 	}
@@ -486,24 +486,24 @@ func TestGzipDecompressedForPlainClients(t *testing.T) {
 	pub := newFake(t, publicJSON(`{"plain":true}`, 60))
 	s := newProxy(t, []string{down.URL}, pub.URL, withMemoryCache, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
 
-	rec := s.do("GET", "/author/1") // no Accept-Encoding
+	rec := s.do("GET", "/search/1") // no Accept-Encoding
 	expect(t, rec, 200, SourcePublic, `{"plain":true}`)
 	if rec.Header().Get("Content-Encoding") != "" || rec.Header().Get("Content-Length") != "14" {
 		t.Fatalf("headers %q", rec.Header())
 	}
-	rec = s.do("GET", "/author/1", "Accept-Encoding", "identity")
+	rec = s.do("GET", "/search/1", "Accept-Encoding", "identity")
 	expect(t, rec, 200, SourceCache, `{"plain":true}`)
 	if rec.Header().Get("Content-Encoding") != "" {
 		t.Fatal("encoding not removed")
 	}
-	rec = s.do("GET", "/author/1", "Accept-Encoding", "gzip, deflate")
+	rec = s.do("GET", "/search/1", "Accept-Encoding", "gzip, deflate")
 	if rec.Header().Get("Content-Encoding") != "gzip" || !bytes.Equal(rec.Body.Bytes(), gz(`{"plain":true}`)) {
 		t.Fatal("gzip client got wrong body")
 	}
 
 	// Without a cache the live public response is decompressed while streaming.
 	s2 := newProxy(t, []string{down.URL}, pub.URL)
-	rec = s2.do("GET", "/author/1")
+	rec = s2.do("GET", "/search/1")
 	expect(t, rec, 200, SourcePublic, `{"plain":true}`)
 }
 
@@ -527,7 +527,7 @@ func TestPublicGetsNoClientDetails(t *testing.T) {
 	down := newFake(t, status(500, ""))
 	pub := newFake(t, publicJSON(`{}`, 60))
 	s := newProxy(t, []string{down.URL}, pub.URL)
-	s.do("GET", "/author/1", "X-Forwarded-For", "10.1.2.3", "Cookie", "a=b", "User-Agent", "Bookshelf/1.0", "X-Api-Key", "k")
+	s.do("GET", "/search/1", "X-Forwarded-For", "10.1.2.3", "Cookie", "a=b", "User-Agent", "Bookshelf/1.0", "X-Api-Key", "k")
 	h := pub.lastHeader()
 	for _, k := range []string{"X-Forwarded-For", "Cookie", "X-Api-Key", "X-Request-Id", "X-Forwarded-Proto"} {
 		if h.Get(k) != "" {
@@ -564,7 +564,7 @@ func TestPublicConcurrencyLimit(t *testing.T) {
 	})
 	var wg sync.WaitGroup
 	for range 8 {
-		wg.Go(func() { s.do("GET", "/author/1") })
+		wg.Go(func() { s.do("GET", "/search/1") })
 	}
 	wg.Wait()
 	if peak.Load() > 2 {
@@ -577,7 +577,7 @@ func TestClientCancelDoesNotFallBack(t *testing.T) {
 	pub := newFake(t, publicJSON(`{}`, 60))
 	s := newProxy(t, []string{local.URL}, pub.URL, func(c *config.Config) { c.Local.Timeout = time.Second })
 	ctx, cancel := context.WithCancel(context.Background())
-	req := httptest.NewRequest("GET", "/author/1", nil).WithContext(ctx)
+	req := httptest.NewRequest("GET", "/search/1", nil).WithContext(ctx)
 	time.AfterFunc(100*time.Millisecond, cancel)
 	s.p.ServeHTTP(httptest.NewRecorder(), req)
 	if pub.hits.Load() != 0 {
@@ -599,7 +599,7 @@ func TestSlowBodyNotCutByAttemptTimeout(t *testing.T) {
 		}
 	})
 	s := newProxy(t, []string{local.URL}, "")
-	expect(t, s.do("GET", "/author/1"), 200, SourceLocal, strings.Repeat("chunk", 5))
+	expect(t, s.do("GET", "/search/1"), 200, SourceLocal, strings.Repeat("chunk", 5))
 }
 
 func TestLargePublicAnswerStreamedNotCached(t *testing.T) {
@@ -610,22 +610,22 @@ func TestLargePublicAnswerStreamedNotCached(t *testing.T) {
 		c.Cache.MaxEntryBytes = 1024
 		c.Local.Cooldown.Failures = 0
 	})
-	expect(t, s.do("GET", "/author/1"), 200, SourcePublic, big)
+	expect(t, s.do("GET", "/search/1"), 200, SourcePublic, big)
 	pub.Close()
-	expect(t, s.do("GET", "/author/1"), 500, SourceNone, "")
+	expect(t, s.do("GET", "/search/1"), 500, SourceNone, "")
 }
 
 func TestPublicDisabled(t *testing.T) {
 	down := newFake(t, status(503, "down"))
 	s := newProxy(t, []string{down.URL}, "")
-	expect(t, s.do("GET", "/author/1"), 503, SourceNone, "down")
+	expect(t, s.do("GET", "/search/1"), 503, SourceNone, "down")
 }
 
 func TestMetricsAndAccessLog(t *testing.T) {
 	local := newFake(t, status(500, ""))
 	pub := newFake(t, publicJSON(`{}`, 60))
 	s := newProxy(t, []string{local.URL}, pub.URL)
-	s.do("GET", "/author/1?x=1", "X-Request-Id", "req-123")
+	s.do("GET", "/search/1?x=1", "X-Request-Id", "req-123")
 	if got := testutil.ToFloat64(s.p.m.requests.WithLabelValues("GET", SourcePublic, "200")); got != 1 {
 		t.Fatalf("requests metric = %v", got)
 	}
@@ -633,7 +633,7 @@ func TestMetricsAndAccessLog(t *testing.T) {
 		t.Fatalf("attempts metric = %v", got)
 	}
 	logs := s.logs.String()
-	for _, want := range []string{`"msg":"request"`, `"path":"/author/1"`, `"query":"x=1"`, `"source":"public"`,
+	for _, want := range []string{`"msg":"request"`, `"path":"/search/1"`, `"query":"x=1"`, `"source":"public"`,
 		`"requestId":"req-123"`, `"outcome":"fallback_status"`, `"cache":"off"`, `"status":200`} {
 		if !strings.Contains(logs, want) {
 			t.Errorf("log lacks %s: %s", want, logs)
@@ -651,8 +651,84 @@ func TestBasePathInUpstreamURL(t *testing.T) {
 		_, _ = io.WriteString(w, "ok")
 	})
 	s := newProxy(t, []string{local.URL + "/rg/"}, "")
-	expect(t, s.do("GET", "/author/1?a=b"), 200, SourceLocal, "ok")
-	if gotPath != "/rg/author/1?a=b" {
+	expect(t, s.do("GET", "/search/1?a=b"), 200, SourceLocal, "ok")
+	if gotPath != "/rg/search/1?a=b" {
 		t.Fatalf("path %q", gotPath)
+	}
+}
+
+// publicAuthor mimics the public instance answering an author request with
+// the given ForeignId (gzip, like the real instance).
+func publicAuthor(foreignID int) http.HandlerFunc {
+	return publicJSON(`{"ForeignId":`+strconv.Itoa(foreignID)+`,"Name":"x","Works":[]}`, 600)
+}
+
+func TestPublicAnswerWithDifferentIDIsRejected(t *testing.T) {
+	local := newFake(t, status(500, "local over quota"))
+	pub := newFake(t, publicAuthor(344588)) // merged/canonical author
+	s := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
+
+	expect(t, s.do("GET", "/author/62001", "Accept-Encoding", "gzip"), 500, SourceNone, "local over quota")
+	expect(t, s.do("GET", "/author/62001"), 500, SourceNone, "local over quota")
+	if pub.hits.Load() != 2 {
+		t.Fatalf("mismatched answer was cached: public hits = %d", pub.hits.Load())
+	}
+	if got := testutil.ToFloat64(s.p.m.attempts.WithLabelValues(s.p.public.label, "id_mismatch")); got != 2 {
+		t.Fatalf("id_mismatch metric = %v", got)
+	}
+	if !strings.Contains(s.logs.String(), `"outcome":"id_mismatch"`) || !strings.Contains(s.logs.String(), `"want":"62001"`) {
+		t.Fatalf("log lacks mismatch details: %s", s.logs.String())
+	}
+}
+
+func TestPublicAnswerWithSameIDIsUsed(t *testing.T) {
+	local := newFake(t, status(500, ""))
+	pub := newFake(t, publicAuthor(67839))
+	s := newProxy(t, []string{local.URL}, pub.URL, withMemoryCache, func(c *config.Config) { c.Local.Cooldown.Failures = 0 })
+	rec := s.do("GET", "/author/67839")
+	expect(t, rec, 200, SourcePublic, `{"ForeignId":67839,"Name":"x","Works":[]}`)
+	pub.Close()
+	expect(t, s.do("GET", "/author/67839?edition=5"), 500, SourceNone, "") // different key, not cached
+	expect(t, s.do("GET", "/author/67839"), 200, SourceCache, `{"ForeignId":67839,"Name":"x","Works":[]}`)
+}
+
+func TestIdentityCheckedForWorksAndSeriesToo(t *testing.T) {
+	for _, path := range []string{"/work/10", "/series/10"} {
+		local := newFake(t, status(503, "down"))
+		pub := newFake(t, publicJSON(`{"ForeignId":11}`, 60))
+		s := newProxy(t, []string{local.URL}, pub.URL)
+		expect(t, s.do("GET", path), 503, SourceNone, "down")
+	}
+}
+
+func TestIdentityCheckEdgeCases(t *testing.T) {
+	local := newFake(t, status(500, "down"))
+	for name, h := range map[string]http.HandlerFunc{
+		"no ForeignId": publicJSON(`{"Name":"x"}`, 60),
+		"not JSON":     status(200, "<html>"),
+		"broken gzip": func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Encoding", "gzip")
+			_, _ = io.WriteString(w, "nope")
+		},
+		"string id": publicJSON(`{"ForeignId":"12"}`, 60),
+	} {
+		pub := newFake(t, h)
+		s := newProxy(t, []string{local.URL}, pub.URL)
+		if rec := s.do("GET", "/author/7"); rec.Code != 500 || rec.Header().Get(HeaderSource) != SourceNone {
+			t.Errorf("%s: got %d %q", name, rec.Code, rec.Header().Get(HeaderSource))
+		}
+	}
+	// HEAD on an identity path cannot be verified, so it is not answered from public.
+	pub := newFake(t, publicAuthor(7))
+	s := newProxy(t, []string{local.URL}, pub.URL)
+	if rec := s.do("HEAD", "/author/7"); rec.Code != 500 {
+		t.Errorf("HEAD: got %d", rec.Code)
+	}
+	// Redirects (e.g. /book/isbn lookups) are not identity paths; the target is checked on the next hop.
+	if _, ok := identityID("/book/isbn/9780008297145"); ok {
+		t.Error("book lookups must not be identity-checked")
+	}
+	if id, ok := identityID("/author/007"); !ok || id != "7" {
+		t.Errorf("leading zeros: %q %v", id, ok)
 	}
 }

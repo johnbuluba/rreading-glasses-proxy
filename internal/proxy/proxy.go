@@ -8,11 +8,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,6 +41,15 @@ const (
 
 // errorBodyLimit caps how much of an upstream error body is kept to relay later.
 const errorBodyLimit = 64 << 10
+
+// verifyLimit caps how much of a public answer is read to check its ID.
+const verifyLimit = 64 << 20
+
+// identityPath matches resources whose answer must carry the requested ID as
+// its top-level ForeignId. Public instances can answer with a merged,
+// canonical record under another ID; serving that makes Bookshelf/Readarr
+// treat it as a different author or work and relink or orphan books.
+var identityPath = regexp.MustCompile(`^/(author|work|series)/([0-9]+)$`)
 
 // cachedHeaders are the response headers stored with cache entries.
 var cachedHeaders = []string{"Content-Type", "Content-Encoding", "Location", "Vary"}
@@ -307,6 +319,22 @@ func (p *Proxy) servePublic(ctx context.Context, w http.ResponseWriter, r *http.
 		rl.add(u, "fallback_status", resp.StatusCode, time.Since(t))
 		return "", bufferResponse(resp)
 	}
+	if resp.StatusCode == http.StatusOK {
+		if want, ok := identityID(r.URL.Path); ok {
+			body, got, err := readIdentity(resp, r.Method)
+			if err != nil || got != want {
+				p.m.attempts.WithLabelValues(u.label, "id_mismatch").Inc()
+				rl.add(u, "id_mismatch", resp.StatusCode, time.Since(t))
+				p.log.Warn("public answer not used: it is for a different id",
+					"path", r.URL.Path, "want", want, "got", got, "err", err)
+				return "", nil
+			}
+			resp.Body = struct {
+				io.Reader
+				io.Closer
+			}{bytes.NewReader(body), resp.Body}
+		}
+	}
 	p.m.attempts.WithLabelValues(u.label, "ok").Inc()
 	rl.add(u, "ok", resp.StatusCode, time.Since(t))
 	rl.upstream = u.label
@@ -361,6 +389,43 @@ func (p *Proxy) servePublic(ctx context.Context, w http.ResponseWriter, r *http.
 		p.m.cacheOps.WithLabelValues("set", "stored").Inc()
 	}
 	return SourcePublic, nil
+}
+
+// identityID returns the ID a response for this path must carry.
+func identityID(path string) (string, bool) {
+	m := identityPath.FindStringSubmatch(path)
+	if m == nil {
+		return "", false
+	}
+	return strings.TrimLeft(m[2], "0"), true
+}
+
+// readIdentity reads the whole body and returns it with its top-level
+// ForeignId. HEAD answers have no body and cannot be verified.
+func readIdentity(resp *http.Response, method string) ([]byte, string, error) {
+	if method == http.MethodHead {
+		return nil, "", errors.New("HEAD answer cannot be verified")
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, verifyLimit+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(body) > verifyLimit {
+		return nil, "", errors.New("answer too large to verify")
+	}
+	plain := body
+	if strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip") {
+		if plain, err = gunzip(body); err != nil {
+			return nil, "", err
+		}
+	}
+	var v struct {
+		ForeignID json.Number `json:"ForeignId"`
+	}
+	if err := json.Unmarshal(plain, &v); err != nil {
+		return nil, "", err
+	}
+	return body, strings.TrimLeft(v.ForeignID.String(), "0"), nil
 }
 
 // serveWrite forwards non-read methods to the first available local instance
