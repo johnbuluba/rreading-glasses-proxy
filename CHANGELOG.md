@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/johnbuluba/rreading-glasses-proxy/compare/v0.1.2...v0.2.0) (2026-12-08)
+
+
+### Features
+
+* **proxy:** answer author refreshes only from local instances by default ([#21](https://github.com/johnbuluba/rreading-glasses-proxy/issues/21)) ([2bcfd3e](https://github.com/johnbuluba/rreading-glasses-proxy/commit/2bcfd3e925e4ceac1112a68f809b01d25c0cf2cc))
+
+
+### Bug Fixes
+
+* **proxy:** refuse public answers for a different author, work or series ID ([#19](https://github.com/johnbuluba/rreading-glasses-proxy/issues/19)) ([5315d8c](https://github.com/johnbuluba/rreading-glasses-proxy/commit/5315d8ca62855927e8abc18d514dae57ecc85297))
+
 ## [0.1.2](https://github.com/johnbuluba/rreading-glasses-proxy/compare/v0.1.1...v0.1.2) (2026-12-07)
 
 
