@@ -11,6 +11,8 @@ rreading-glasses instance. It ships as a multi-arch container image and a Helm c
 
 Read [docs/design.md](docs/design.md) before changing behaviour; the
 [README](README.md) is the user-facing reference.
+[docs/maintaining.md](docs/maintaining.md) covers releases, repository setup, known
+caveats and open items.
 
 ## Layout
 
