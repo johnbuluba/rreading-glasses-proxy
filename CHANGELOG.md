@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/johnbuluba/rreading-glasses-proxy/compare/v0.2.0...v0.2.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** update module go.yaml.in/yaml/v3 to v4 ([#18](https://github.com/johnbuluba/rreading-glasses-proxy/issues/18)) ([5a6360d](https://github.com/johnbuluba/rreading-glasses-proxy/commit/5a6360d8f291e5bb4df3cddf31bc1ddd3634d937))
+
 ## [0.2.0](https://github.com/johnbuluba/rreading-glasses-proxy/compare/v0.1.2...v0.2.0) (2026-12-08)
 
 
