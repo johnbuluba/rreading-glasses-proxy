@@ -36,9 +36,11 @@ version. App and chart share one version.
 - **`main` is protected:** required checks `go`, `chart`, `image`, `conventional-title`;
   squash merges only (PR title = commit message); linear history; no force-push; admins
   can bypass.
-- **Renovate** (GitHub App, config in `renovate.json`): automerges patch updates and
-  non-major CI tooling once checks pass; everything else waits for review. Tool versions
-  pinned in workflows need a `# renovate: datasource=… depName=…` comment to be tracked.
+- **Renovate** (GitHub App, config in `renovate.json`): opens PRs but never merges them
+  itself. Updates wait 3 days after release (`minimumReleaseAge`) and are labelled
+  `deps:<updateType>`. The weekly maintenance run merges patch and minor updates whose
+  checks pass; major updates are held for the maintainer. Tool versions pinned in
+  workflows need a `# renovate: datasource=… depName=…` comment to be tracked.
 - **Security:** CodeQL default setup (Go, Actions), Dependabot alerts, private
   vulnerability reporting (see `SECURITY.md`), `govulncheck` in CI (`task vuln`).
 - **Signing:** cosign keyless from `release.yml` on `main`; identity
@@ -71,9 +73,6 @@ version. App and chart share one version.
 
 ## Open items
 
-- Renovate PR #18: `go.yaml.in/yaml` v3 → v4 (major). Check that config loading
-  (`internal/config`, including `config.example.yaml` and the rendered chart configs via
-  `task chart:lint`) behaves identically before merging.
 - Ideas, not planned: per-path timeout for public `/search`; a Grafana dashboard and
   PrometheusRule alerts in the chart (cooldown open, fallback rate, public failures);
   tag-triggered publishing; stale-on-error for local answers; spreading author refreshes

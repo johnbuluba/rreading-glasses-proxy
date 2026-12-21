@@ -89,7 +89,8 @@ Unknown keys in a config file are an error. Unknown `RRGP_*` variables only warn
   `charts/rreading-glasses-proxy/Chart.yaml` by hand. release-please maintains them; keep the
   `# x-release-please-version` markers.
 - App and chart share one version. A release publishes the image and the OCI chart to GHCR.
-- Renovate keeps dependencies current and automerges patch and CI-tooling updates. Pin new
+- Renovate keeps dependencies current but does not merge; the weekly maintenance run merges
+  patch and minor updates and holds majors for the maintainer. Pin new
   tool versions in workflows with a `# renovate: datasource=… depName=…` comment above
   `version:` so Renovate tracks them.
 
